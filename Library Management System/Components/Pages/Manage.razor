@@ -1,0 +1,293 @@
+﻿@page "/manage"
+@rendermode InteractiveServer
+@using Library_Management_System.Services
+@inject LibraryService LibraryService
+
+<div class="card shadow mb-4">
+    <div class="card-header text-white" style="background-color: #1a3a5c;">
+        <h4 class="mb-0">Manage Library System</h4>
+    </div>
+    <div class="card-body">
+        <!-- This is where we can manipulate our core data in the library system (ie. add new loans, add new users, etc.). Like the search page, we use tabs for the Add/Remove user modules and Add Loans modules. -->
+        <ul class="nav nav-tabs" id="manageLibraryTabs">
+            <li class="nav-item">
+                <button class="nav-link @(activeTab == "addOrRemoveUsers" ? "active" : "")" @onclick='() => activeTab = "addOrRemoveUsers"'>Add Or Remove User</button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link @(activeTab == "addNewLoans" ? "active" : "")" @onclick='() => activeTab = "addNewLoans"'>Add New Loan</button>
+            </li>
+        </ul>
+
+        <!-- If adding or removing users -->
+        @if (activeTab == "addOrRemoveUsers")
+        {
+            <div>
+                <h4>Add or Remove User</h4>
+
+                <!--  We build the textboxes for user adding/removing. Notice the "clear status" call on input. This is to ensure that any previous success or error messages are cleared when the user starts typing, so we don't get "funny messages" popping up. -->
+                <div class="mb-2">
+                    <span class="input-group-text" id="lastNameLabel">Last Name: </span>
+                    <InputText @bind-Value="lastName" @oninput="ClearStatus" class="form-control" />
+                </div>
+
+                <div class="mb-2">
+                    <span class="input-group-text" id="firstNameLabel">First Name: </span>
+                    <InputText @bind-Value="firstName" @oninput="ClearStatus" class="form-control" />
+                </div>
+
+                <div class="mb-2">
+                    <span class="input-group-text" id="emailLabel">Email: </span>
+                    <InputText @bind-Value="email" @oninput="ClearStatus" class="form-control" />
+                </div>
+
+                <!-- We have two buttons on this page: one for adding a user and one for removing it. User removal doesn't actually "delete" them from the database. It just flags them as "inactive" -->
+                <button class="btn btn-primary ms-2" @onclick="AddUser">
+                    @if (isAddingUser)
+                    {
+                        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                        <span>Adding User...</span>
+                    }
+                    else
+                    {
+                        <span>Add User</span>
+                    }
+                </button>
+
+                <button class="btn btn-primary ms-2" @onclick="RemoveUser">
+                    @if (isRemovingUser)
+                    {
+                        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                        <span>Removing User...</span>
+                    }
+                    else
+                    {
+                        <span>Remove User</span>
+                    }
+                </button>
+   
+                <!-- We notify the user of success or failure -->
+                @if (errorMessageAddUser != null)
+                {
+                    <div class="alert alert-danger mt-2">
+                        @errorMessageAddUser
+                    </div>
+                }
+                else if (addSuccessMessage != null)
+                {
+                    <div class="alert alert-success mt-2">@addSuccessMessage</div>
+                }
+
+                @if (errorMessageRemoveUser != null)
+                {
+                    <div class="alert alert-danger mt-2">
+                        @errorMessageRemoveUser
+                    </div>
+                }
+                else if (removeSuccessMessage != null)
+                {
+                    <div class="alert alert-success mt-2">
+                        @removeSuccessMessage
+                    </div>
+                }
+
+            </div>
+        }
+        else if (activeTab == "addNewLoans")
+        {
+            <!-- Otherwise, when adding a new loan... -->
+            <div>
+                <h4>Add New Loans</h4>
+
+                <!--  We build the textboxes for the user information and the book being loaned -->
+                <div class="mb-2">
+                    <span class="input-group-text" id="lastNameLabel">Last Name: </span>
+                    <InputText @bind-Value="lastName" @oninput="ClearStatus" class="form-control" />
+                </div>
+
+                <div class="mb-2">
+                    <span class="input-group-text" id="firstNameLabel">First Name: </span>
+                    <InputText @bind-Value="firstName" @oninput="ClearStatus" class="form-control" />
+                </div>
+
+                <div class="mb-2">
+                    <span class="input-group-text" id="emailLabel">Email: </span>
+                    <InputText @bind-Value="email" @oninput="ClearStatus" class="form-control" />
+                </div>
+
+                <div class="mb-2">
+                    <span class="input-group-text" id="bookTitleLabel">Book Title: </span>
+                    <InputText @bind-Value="bookTitle" @oninput="ClearStatus" class="form-control" />
+                </div>
+
+                <div class="mb-2">
+                    <span class="input-group-text" id="authorLNLabel">Author Last Name: </span>
+                    <InputText @bind-Value="authorLastName" @oninput="ClearStatus" class="form-control" />
+                </div>
+
+                <div class="mb-2">
+                    <span class="input-group-text" id="authorFNLabel">Author First Name: </span>
+                    <InputText @bind-Value="authorFirstName" @oninput="ClearStatus" class="form-control" />
+                </div>
+
+                <div class="mb-2">
+                    <span class="input-group-text" id="genreLabel">Genre: </span>
+                    <InputText @bind-Value="genre" @oninput="ClearStatus" class="form-control" />
+                </div>
+
+                <!-- Button for adding the new loan -->
+                <button class="btn btn-primary ms-2" @onclick="AddLoan">
+                    @if (isAddingLoan)
+                    {
+                        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                        <span>Adding Loan...</span>
+                    }
+                    else
+                    {
+                        <span>Add Loan</span>
+                    }
+                </button>
+   
+                <!-- Notify the user of success or failure -->
+                @if (errorMessageAddLoan != null)
+                {
+                    <div class="alert alert-danger mt-2">
+                        @errorMessageAddLoan
+                    </div>
+                }
+                else if (addLoanSuccessMessage != null)
+                {
+                    <div class="alert alert-success mt-2">@addLoanSuccessMessage</div>
+                }
+
+            </div>
+        }
+    </div>
+</div>
+
+
+@code {
+    private string activeTab = "addOrRemoveUsers";
+
+    //User information.
+    private string lastName, firstName, email, bookTitle, authorLastName, authorFirstName, genre;
+
+    //The user adding flags and messages.
+    private bool isAddingUser;
+    private string? addSuccessMessage;
+    private string? errorMessageAddUser;
+
+    //The user removal flags and messages.
+    private bool isRemovingUser;
+    private string? removeSuccessMessage;
+    private string? errorMessageRemoveUser;
+
+    //The loan adding flags and messages.
+    private bool isAddingLoan;
+    private string? addLoanSuccessMessage;
+    private string? errorMessageAddLoan;
+
+    // This method is called when the user clicks the "Add User" button. It calls the LibraryService to add a new user and handles the success or error messages accordingly.
+    private async Task AddUser()
+    {
+        isAddingUser = true;
+        errorMessageAddUser = null;
+
+        await InvokeAsync(() => StateHasChanged()); // Show the spinner
+
+        try
+        {
+            var result = await LibraryService.AddNewUserAsync(lastName, firstName, email);
+            if (result.Success)
+            {
+                addSuccessMessage = $"{firstName} {lastName} added successfully. Member number: {result.MemberNumber}";
+            }
+            else
+            {
+                errorMessageAddUser = $"An error occurred while adding {firstName} {lastName}: {result.ErrorMessage}";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessageAddUser= $"An error occurred while adding {firstName} {lastName}: {ex.Message}";
+        }
+        finally
+        {
+            isAddingUser = false;
+            await InvokeAsync(() => StateHasChanged());
+        }
+    }
+
+    // This method is called when the user clicks the "Remove User" button. It calls the LibraryService to remove a user and handles the success or error messages accordingly.
+    private async Task RemoveUser()
+    {
+        isRemovingUser = true;
+        errorMessageRemoveUser = null;
+
+        await InvokeAsync(() => StateHasChanged()); // Show the spinner
+
+        try
+        {
+            var result = await LibraryService.RemoveUserAsync(lastName, firstName, email);
+            if (result.Success)
+            {
+                removeSuccessMessage = $"{firstName} {lastName} removed successfully.";
+            }
+            else
+            {
+                errorMessageRemoveUser = $"An error occurred while removing {firstName} {lastName}: {result.ErrorMessage}";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessageRemoveUser = $"An error occurred while removing {firstName} {lastName}: {ex.Message}";
+        }
+        finally
+        {
+            isRemovingUser = false;
+            await InvokeAsync(() => StateHasChanged());
+        }
+    }
+
+    // This method is called when the user clicks the "Add Loan" button. It calls the LibraryService to add a new loan and handles the success or error messages accordingly.
+    private async Task AddLoan()
+    {
+        isAddingLoan = true;
+        errorMessageAddLoan = null;
+
+        await InvokeAsync(() => StateHasChanged()); // Show the spinner
+
+        try
+        {
+            var result = await LibraryService.AddNewLoanAsync(lastName, firstName, email, bookTitle, authorLastName, authorFirstName, genre);
+            if (result.Success)
+            {
+                addLoanSuccessMessage = $"{firstName} {lastName} has successfully borrowed {bookTitle}.";
+            }
+            else
+            {
+                errorMessageAddLoan = $"An error occurred while loaning {bookTitle} to {firstName} {lastName}: {result.ErrorMessage}";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessageAddLoan = $"An error occurred while adding: {ex.Message}";
+        }
+        finally
+        {
+            isAddingLoan = false;
+            await InvokeAsync(() => StateHasChanged());
+        }
+    }
+
+    // This method is called whenever the user types in any of the input fields. It clears all success and error messages to ensure that the user doesn't have "funny messages" pop up from previous actions.
+    private void ClearStatus()
+    {
+        errorMessageAddUser = null;
+        errorMessageRemoveUser = null;
+        errorMessageAddLoan = null;
+
+        addSuccessMessage = null;
+        removeSuccessMessage = null;
+        addLoanSuccessMessage = null;
+    }
+}

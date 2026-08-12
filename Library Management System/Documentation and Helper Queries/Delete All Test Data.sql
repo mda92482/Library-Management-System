@@ -1,0 +1,5 @@
+DELETE FROM loans;
+DELETE FROM Books;
+DELETE FROM users;
+DELETE FROM authors;
+DELETE FROM BookAudit;

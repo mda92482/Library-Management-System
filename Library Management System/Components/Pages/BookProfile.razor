@@ -1,0 +1,178 @@
+﻿@page "/book/{BookID:int}"
+@rendermode InteractiveServer
+@using Library_Management_System.Services
+@inject LibraryService LibraryService
+@inject NavigationManager Navigation
+
+@if (profile != null)
+{ 
+    <div class="card shadow mb-4">
+        <div class="card-header text-white" style="background-color: #1a3a5c;">
+            <h4 class="mb-0">Profile For @profile.Title by @profile.AuthorFirstName @profile.AuthorLastName</h4>
+        </div>
+        <div class="card-body">
+            <div class="container">
+                <div class="row">
+                    <div class="col-sm-6 col-md-4">
+                        <div class="input-group mb-3">
+                            <span class="input-group-text">Book ID: </span>
+                            <input type="text" value="@profile.BookID" readonly class="form-control" />
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-md-4">
+                        <div class="input-group mb-3">
+                            <span class="input-group-text">Title: </span>
+                            <input type="text" value="@profile.Title" readonly class="form-control" />
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-md-4">
+                        <div class="input-group mb-3">
+                            <span class="input-group-text">Genre: </span>
+                            <input type="text" value="@profile.GenreName" readonly class="form-control" />
+                        </div>
+                    </div>
+                 </div>
+                <div class="row">
+                    <div class="col-sm-6 col-md-4">
+                        <div class="input-group mb-3">
+                            <span class="input-group-text">Author First Name: </span>
+                            <input type="text" value="@profile.AuthorFirstName" readonly class="form-control" />
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-md-4">
+                        <div class="input-group mb-3">
+                            <span class="input-group-text">Author Last Name: </span>
+                            <input type="text" value="@profile.AuthorLastName" readonly class="form-control" />
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-md-4">
+                        <label>Status: </label>
+                        <span class="badge @(profile.Status == "Available" ? "bg-success" : "bg-danger")">
+                            @profile.Status
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <h5 class="p-2">Loan History</h5>
+            <div class="border mt-lg-3">
+                @if (bookLoans != null && bookLoans.Count > 0)
+                {
+                    <table class="table table-striped table-hover">
+                        <thead>
+                            <tr>
+                                <th>Member Number</th>
+                                <th>First Name</th>
+                                <th>Last Name</th>
+                                <th>Email</th>
+                                <th>Checkout Date</th>
+                                <th>Due Date</th>
+                                <th>Checkin Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var loan in bookLoans)
+                            {
+                                <tr>
+                                    <td>@loan.MemberNumber</td>                        
+                                    <td>@loan.FirstName</td>
+                                    <td>@loan.LastName</td>
+                                    <td>@loan.Email</td>
+                                    <td>@loan.CheckoutDate?.ToShortDateString()</td>
+                                    <td>@loan.DueDate?.ToShortDateString()</td>
+                                    <td><input type="text" class="form-control" readonly="@(loan.CheckinDate != null)" value="@loan.CheckinDate?.ToShortDateString()" /></td>
+                                    <td><button class="btn btn-primary" disabled="@(loan.CheckinDate != null)" @onclick="() => CheckIn(loan.LoanID)">Check In</button></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                else
+                {
+                    <p><em>No current loans for this book.</em></p>
+                }
+
+                <a href="/manage" class="btn btn-primary mt-3">Add Loan</a>
+
+                @if (errorMessageProfile != null)
+                {
+                    <div class="alert alert-danger mt-2">
+                        @errorMessageProfile
+                    </div>
+                }
+            </div>
+         </div>
+     </div>
+}
+else
+{
+    <p><em>Loading Book Profile...</em></p>
+}
+
+@code {
+    [Parameter]
+    public int BookID { get; set; }
+
+    private BookProfileModel? profile;
+    private List<BookLoanModel>? bookLoans;
+
+    private string errorMessageProfile;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // This ensures the data is fetched when the "System Starts"
+        await GetBookProfile();
+        await GetBookLoans();
+    }
+
+    //This is where we get our book profile.
+    private async Task GetBookProfile()
+    {
+        try
+        {
+            profile = await LibraryService.GetBookProfileAsync(BookID);
+        }
+        catch (Exception ex)
+        {
+            errorMessageProfile = $"An error occurred while getting the book profile: {ex.Message}";
+        }
+    }
+
+    //This is where we get our book loans.
+    private async Task GetBookLoans()
+    {
+        try
+        {
+            bookLoans = await LibraryService.GetBookLoansAsync(BookID);
+        }
+        catch (Exception ex)
+        {
+            errorMessageProfile = $"An error occurred while getting the book loans: {ex.Message}";
+        }
+    }
+
+    private async Task CheckIn(int loanID)
+    {
+        try
+        {
+
+            var result = await LibraryService.CheckInBookAsync(BookID, loanID);
+
+            if (result.Success)
+            {
+                await GetBookLoans(); // Refresh the loan list after check-in
+                await GetBookProfile(); // Refresh the book profile to update status badge
+
+                await InvokeAsync(StateHasChanged); // Ensure the UI updates after the async operation
+            }
+            else
+            {
+                errorMessageProfile = $"Failed to check in the book: {result.ErrorMessage}";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessageProfile = $"An error occurred while checking in the book: {ex.Message}";
+        }
+    }
+}

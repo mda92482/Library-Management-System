@@ -1,0 +1,168 @@
+﻿@page "/member/{MemberNumber}"
+@rendermode InteractiveServer
+@using Library_Management_System.Services
+@inject LibraryService LibraryService
+@inject NavigationManager Navigation
+
+@if (profile != null)
+{
+    <div class="card shadow mb-4">
+        <div class="card-header text-white" style="background-color: #1a3a5c;">
+            <h4 class="mb-0">Profile For @profile.FirstName @profile.LastName</h4>
+        </div>
+        <div class="card-body">
+            <div class="container">
+                <div class="row">
+                    <div class="col-sm-6 col-md-4">
+                        <div class="input-group mb-3">
+                            <span class="input-group-text">Member Number: </span>
+                            <input type="text" value="@profile.MemberNumber" readonly class="form-control" />
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-md-4">
+                        <div class="input-group mb-3">
+                            <span class="input-group-text">First Name: </span>
+                            <input type="text" value="@profile.FirstName" readonly class="form-control" />
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-md-4">
+                        <div class="input-group mb-3">
+                            <span class="input-group-text">Last Name: </span>
+                            <input type="text" value="@profile.LastName" readonly class="form-control" />
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-sm-6 col-md-4">
+                        <div class="input-group mb-3">
+                            <span class="input-group-text">Email: </span>
+                            <input type="text" value="@profile.Email" readonly class="form-control" />
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-md-4">
+                        <div class="input-group mb-3">
+                            <span class="input-group-text">Is Active: </span>
+                            <input type="text" value="@(profile.IsActive ? "Active" : "Inactive")" readonly class="form-control" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <h5 class="p-2">Loan History</h5>
+            <div class="border mt-lg-3">
+                @if (memberLoans != null && memberLoans.Count > 0)
+                {
+                    <table class="table table-striped table-hover">
+                        <thead>
+                            <tr>
+                                <th>Title</th>
+                                <th>Author</th>
+                                <th>Checkout Date</th>
+                                <th>Due Date</th>
+                                <th>Checkin Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var loan in memberLoans)
+                            {
+                                <tr>
+                                    <td>@loan.Title</td>
+                                    <td>@loan.Author</td>
+                                    <td>@loan.CheckoutDate?.ToShortDateString()</td>
+                                    <td>@loan.DueDate?.ToShortDateString()</td>
+                                    <td>@loan.CheckinDate?.ToShortDateString()</td>
+                                    <td><button class="btn btn-primary" disabled="@(loan.CheckinDate != null)" @onclick="() => CheckIn(loan.LoanID, loan.BookID)">Check In</button></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                else
+                {
+                    <p><em>This member has no current loans.</em></p>
+                }
+
+                <a href="/manage" class="btn btn-primary mt-3">Add Loan</a>
+
+                @if (errorMessageProfile != null)
+                {
+                    <div class="alert alert-danger mt-2">
+                        @errorMessageProfile
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <p><em>Loading Member Profile...</em></p>
+}
+
+@code {
+    [Parameter]
+    public string MemberNumber { get; set; }
+
+    private MemberProfileModel? profile;
+    private List<MemberLoanModel>? memberLoans;
+
+    private string errorMessageProfile;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // This ensures the data is fetched when the "System Starts"
+        await GetMemberProfile();
+        await GetMemberLoans();
+    }
+
+    //This is where we get our member profile.
+    private async Task GetMemberProfile()
+    {
+        try
+        {
+            profile = await LibraryService.GetMemberProfileAsync(MemberNumber);
+        }
+        catch (Exception ex)
+        {
+            errorMessageProfile = $"An error occurred while getting the member profile: {ex.Message}";
+        }
+    }
+
+    //This is where we get our member loans.
+    private async Task GetMemberLoans()
+    {
+        try
+        {
+            memberLoans = await LibraryService.GetMemberLoansAsync(MemberNumber);
+        }
+        catch (Exception ex)
+        {
+            errorMessageProfile = $"An error occurred while getting the member loans: {ex.Message}";
+        }
+    }
+
+    private async Task CheckIn(int loanID, int bookID)
+    {
+        try
+        {
+
+            var result = await LibraryService.CheckInBookAsync(bookID, loanID);
+
+            if (result.Success)
+            {
+                await GetMemberLoans(); // Refresh the loan list after check-in
+                await GetMemberProfile(); // Refresh the book profile to update status badge
+
+                await InvokeAsync(StateHasChanged); // Ensure the UI updates after the async operation
+            }
+            else
+            {
+                errorMessageProfile = $"Failed to check in the book: {result.ErrorMessage}";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessageProfile = $"An error occurred while checking in the book: {ex.Message}";
+        }
+    }
+}

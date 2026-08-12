@@ -1,0 +1,213 @@
+﻿@page "/"
+@rendermode InteractiveServer
+@using Library_Management_System.Services
+@inject LibraryService LibraryService
+@using System.Threading.Tasks
+@implements IDisposable
+
+<!-- This is where we display library statistics. It is the opening page. -->
+
+<!-- If the library statistics have been queried successfully... -->
+@if (stats.isLoaded)
+{
+    <div class="card shadow mb-4">
+        <div class="card-header text-white" style="background-color: #1a3a5c;">
+            <div>
+                <h4 class="mb-0">Library Dashboard</h4>
+                <small><i>SQL handshake is throttled to 60 second intervals to optimize server performance.</i></small>
+            </div>
+            <!-- We display a button allowing the user to manually refresh the data, which will trigger the 'RefreshData' method. This method will set the 'isLoading' property to true, which will show a spinner and disable the button until the data is refreshed. -->
+            <button class="btn btn-outline-light btn-sm" @onclick="RefreshData" disabled="@stats.isLoading">
+                @if (stats.isLoading)
+                {
+                    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                    <span> Syncing...</span>
+                }
+                else
+                {
+                    <span>Sync Now</span>
+                }
+            </button>
+        </div>
+
+        <div class="card-body">
+            <!-- We use 'badges' to determine whether data is more than a minute old. -->
+            <div class="row">
+                <div class="col-md-4 card p-3 m-2 shadow-sm @(stats.isLoading ? "opacity-50" : "")">
+                    @if ((DateTime.Now - lastSyncTime).TotalSeconds < 60)
+                    {
+                        <span class="badge bg-success text-dark">Data is fresh</span>
+                    }
+                    else if (errorMessage != null)
+                    {
+                        <span class="badge bg-danger text-dark">Error: @errorMessage</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-warning text-dark">Data may be stale</span>
+                    }
+
+                    <h5>Total Inventory</h5> <!-- The total number of books -->
+                    <h2 class="text-primary">@stats.TotalBooks</h2>
+                </div>
+                <div class="col-md-4 card p-3 m-2 shadow-sm border-success @(stats.isLoading ? "opacity-50" : "")">
+                    @if ((DateTime.Now - lastSyncTime).TotalSeconds < 60)
+                    {
+                        <span class="badge bg-success text-dark">Data is fresh</span>
+                    }
+                    else if (errorMessage != null)
+                    {
+                        <span class="badge bg-danger text-dark">Error: @errorMessage</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-warning text-dark">Data may be stale</span>
+                    }
+
+                    <h5>Total Revenue</h5> <!-- The overdue fine total -->
+                    <h2 class="text-success">@stats.TotalFinesCollected?.ToString("C")</h2>
+                </div>
+                <div class="col-md-4 card p-3 m-2 shadow-sm border-success @(stats.isLoading ? "opacity-50" : "")">
+                    @if ((DateTime.Now - lastSyncTime).TotalSeconds < 60)
+                    {
+                        <span class="badge bg-success text-dark">Data is fresh</span>
+                    }
+                    else if (errorMessage != null)
+                    {
+                        <span class="badge bg-danger text-dark">Error: @errorMessage</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-warning text-dark">Data may be stale</span>
+                    }
+
+                    <h5>Most Popular Genre</h5> <!-- The most popular genre -->
+                    <h2 class="text-success">@stats.MostPopularGenre</h2>
+                </div>
+
+                <!-- Notify the user if the data is less than a minute old. -->
+                <div class="col-md-4 card p-3 m-2 shadow-sm border-success @(stats.isLoading ? "opacity-50" : "")">
+                    @if ((DateTime.Now - lastSyncTime).TotalSeconds < 60)
+                    {
+                        <span class="badge bg-success text-dark">Data is fresh</span>
+                    }
+                    else if (errorMessage != null)
+                    {
+                        <span class="badge bg-danger text-dark">Error: @errorMessage</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-warning text-dark">Data may be stale</span>
+                    }
+
+                    <!-- A progress bar with the ratio of books borrowed versus the total number of books. -->
+                    <h5>System Load</h5>
+                    <div class="progress">
+                    <div class="progress-bar @((stats.UtilizationRate < 50) ? "bg-success" : (stats.UtilizationRate < 80) ? "bg-warning" : "bg-danger")" 
+                         role="progressbar" 
+                         style="width: @(stats.UtilizationRate)%" 
+                         aria-valuenow="@stats.UtilizationRate" 
+                         aria-valuemin="0" 
+                         aria-valuemax="100">
+                    </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Some basic "closing" documentation with the last sync time and notifying the user of a successful connection to the server. -->
+            <footer>
+                <div class="row">
+                    <h3 style="font-size: 14px;">Last Sync: @DateTime.Now.ToShortTimeString()</h3>
+                    <h3 style="font-size: 14px;">Source: SQL Server LocalDB | Environment: Blazor Server | Handshake: Complete.</h3>
+                </div>
+            </footer>
+        </div>
+    </div>
+}
+else
+{
+    <!-- While the stats are being loaded, we show this message. -->
+    <p><em>Initializing SQL Handshake...</em></p>
+}
+
+@code {
+    // These variables are used to store the dashboard statistics, the last time the data was synced, and any error messages that may occur during data retrieval or refresh.
+    private DashboardStatsModel stats = new DashboardStatsModel();
+    private DateTime lastSyncTime;
+    private string errorMessage = null;
+    private CancellationTokenSource _cts = new();
+    private bool _isTimerStarted;
+
+    //This is where we get the statistics.
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            stats = await LibraryService.GetDashboardStatsAsync();
+            lastSyncTime = DateTime.Now; // Set the initial sync time when data is first loaded
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"SQL Handshake Error: {ex.Message}");
+        }
+    }
+
+    //Refresh the statistics.
+    private async Task RefreshData()
+    {
+        errorMessage = null; // Clear previous error messages
+
+        stats.isLoading = true; // Start the "Thinking" state
+        await InvokeAsync(()=>StateHasChanged()); // Force the UI to show the spinner
+
+        // Simulate or perform the actual async SQL call
+        await Task.Delay(500);
+        try
+        {
+            stats = await LibraryService.GetDashboardStatsAsync(); // Refresh the stats with new data
+            lastSyncTime = DateTime.Now; // Update the last sync time on successful refresh
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error refreshing data: {ex.Message}";
+        }
+
+        stats.isLoading = false; // End the "Thinking" state
+        await InvokeAsync(() => StateHasChanged());
+
+        lastSyncTime = DateTime.Now; // Update the last sync time
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel(); // Cancel the timer when the component is disposed
+        _cts.Dispose();
+    }
+
+    private async Task StartTimerAsync(PeriodicTimer timer)
+    {
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_cts.Token)) //This will ensure the timer refreshes my data when it goes off after ten seconds.
+            {
+                await InvokeAsync(() => StateHasChanged());
+            }
+        }
+        catch (TaskCanceledException)
+        {
+            Console.WriteLine("Timer operation was cancelled.");
+        }
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !_isTimerStarted)
+        {
+            _isTimerStarted = true; // Ensure the timer is only started once
+
+            PeriodicTimer timer = new(TimeSpan.FromSeconds(90));
+            _ = StartTimerAsync(timer); // Start the timer without awaiting it
+        }
+        return base.OnAfterRenderAsync(firstRender);
+    }
+}
