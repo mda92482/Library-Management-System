@@ -2,6 +2,7 @@ using Library_Management_System.Components;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddScoped<Library_Management_System.Services.LibraryService>(); // Register the LibraryService for dependency injection
+builder.Services.AddSingleton<Library_Management_System.Services.AuthService>(); // Register the AuthService for dependency injection
 
 // Add services to the container.
 builder.Services.AddRazorComponents()

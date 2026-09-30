@@ -8,10 +8,10 @@ namespace Library_Management_System.Services
     {
 
         // This class is responsible for all interactions with the database. It contains methods to fetch dashboard stats, search for members and books, and manage users and loans. It uses ADO.NET to execute stored procedures in the SQL Server database and returns the results if applicable.
-        private DashboardStatsModel stats = new DashboardStatsModel();
+        private DashboardStatsModel stats = new DashboardStatsModel(null, null, null, null, false, false, 0, null);
         private DateTime lastFetchTime = DateTime.Now;
         private bool statsPopulated = false;
-        private string _connectionString;
+        private readonly string _connectionString;
 
         //The constructor for the class.
         public LibraryService(IConfiguration config)
@@ -109,17 +109,16 @@ namespace Library_Management_System.Services
                         {
                             while (await reader.ReadAsync())
                             {
-                                searchResults.Add(new MemberResultModel
-                                {
-                                    MemberNumber = reader.GetString(reader.GetOrdinal("Member ID")),
-                                    FullMemberName = reader.GetString(reader.GetOrdinal("Full Member Name")),
-                                    BookTitle = reader.IsDBNull(reader.GetOrdinal("Book Title")) ? null : reader.GetString(reader.GetOrdinal("Book Title")),
-                                    AuthorName = reader.IsDBNull(reader.GetOrdinal("Author Name")) ? null : reader.GetString(reader.GetOrdinal("Author Name")),
-                                    CheckInDate = reader.IsDBNull(reader.GetOrdinal("Check-in Date")) ? null : reader.GetDateTime(reader.GetOrdinal("Check-in Date")),
-                                    CheckOutDate = reader.IsDBNull(reader.GetOrdinal("Check-out Date")) ? null : reader.GetDateTime(reader.GetOrdinal("Check-out Date")),
-                                    DueDate = reader.IsDBNull(reader.GetOrdinal("Due Date")) ? null : reader.GetDateTime(reader.GetOrdinal("Due Date")),
-                                    LoanStatus = reader.GetString(reader.GetOrdinal("Loan Status"))
-                                });
+                                searchResults.Add(new MemberResultModel(
+                                    reader.GetString(reader.GetOrdinal("Member ID")),
+                                    reader.GetString(reader.GetOrdinal("Full Member Name")),
+                                    reader.IsDBNull(reader.GetOrdinal("Book Title")) ? null : reader.GetString(reader.GetOrdinal("Book Title")),
+                                    reader.IsDBNull(reader.GetOrdinal("Author Name")) ? null : reader.GetString(reader.GetOrdinal("Author Name")),
+                                    reader.IsDBNull(reader.GetOrdinal("Check-in Date")) ? null : reader.GetDateTime(reader.GetOrdinal("Check-in Date")),
+                                    reader.IsDBNull(reader.GetOrdinal("Check-out Date")) ? null : reader.GetDateTime(reader.GetOrdinal("Check-out Date")),
+                                    reader.IsDBNull(reader.GetOrdinal("Due Date")) ? null : reader.GetDateTime(reader.GetOrdinal("Due Date")),
+                                    reader.GetString(reader.GetOrdinal("Loan Status"))
+                                ));
                             }
                         }
                     }
@@ -159,14 +158,13 @@ namespace Library_Management_System.Services
                         {
                             while (await reader.ReadAsync())
                             {
-                                searchResults.Add(new BookResultModel
-                                {
-                                    BookID = reader.GetInt32(reader.GetOrdinal("BookID")),
-                                    Title = reader.GetString(reader.GetOrdinal("Title")),
-                                    AuthorName = reader.GetString(reader.GetOrdinal("AuthorName")),
-                                    GenreName = reader.GetString(reader.GetOrdinal("GenreName")),
-                                    Status = reader.GetString(reader.GetOrdinal("Status"))
-                                });
+                                searchResults.Add(new BookResultModel(
+                                    reader.GetInt32(reader.GetOrdinal("BookID")),
+                                    reader.GetString(reader.GetOrdinal("Title")),
+                                    reader.GetString(reader.GetOrdinal("AuthorName")),
+                                    reader.GetString(reader.GetOrdinal("GenreName")),
+                                    reader.GetString(reader.GetOrdinal("Status"))
+                                ));
                             }
                         }
                     }
@@ -181,9 +179,9 @@ namespace Library_Management_System.Services
             }
         }
 
-        public async Task<BookProfileModel> GetBookProfileAsync(int BookID)
+        public async Task<BookProfileModel?> GetBookProfileAsync(int BookID)
         {
-            BookProfileModel profile = null;
+            BookProfileModel? profile = null;
 
             try
             {
@@ -201,15 +199,14 @@ namespace Library_Management_System.Services
                         {
                             while (await reader.ReadAsync())
                             {
-                                profile = new BookProfileModel
-                                {
-                                    BookID = reader.GetInt32(reader.GetOrdinal("BookID")),
-                                    Title = reader.GetString(reader.GetOrdinal("Title")),
-                                    AuthorLastName = reader.GetString(reader.GetOrdinal("LastName")),
-                                    AuthorFirstName = reader.GetString(reader.GetOrdinal("FirstName")),
-                                    GenreName = reader.GetString(reader.GetOrdinal("GenreName")),
-                                    Status = reader.GetString(reader.GetOrdinal("Status"))
-                                };
+                                profile = new BookProfileModel(
+                                    reader.GetInt32(reader.GetOrdinal("BookID")),
+                                    reader.GetString(reader.GetOrdinal("Title")),
+                                    reader.GetString(reader.GetOrdinal("LastName")),
+                                    reader.GetString(reader.GetOrdinal("FirstName")),
+                                    reader.GetString(reader.GetOrdinal("GenreName")),
+                                    reader.GetString(reader.GetOrdinal("Status"))
+                                );
                             }
                         }
                     }
@@ -224,9 +221,9 @@ namespace Library_Management_System.Services
             }
         }
 
-        public async Task<MemberProfileModel> GetMemberProfileAsync(string MemberNumber)
+        public async Task<UserAccountModel?> GetMemberProfileAsync(string MemberNumber)
         {
-            MemberProfileModel profile = null;
+            UserAccountModel? profile = null;
 
             try
             {
@@ -244,14 +241,15 @@ namespace Library_Management_System.Services
                         {
                             while (await reader.ReadAsync())
                             {
-                                profile = new MemberProfileModel
-                                {
-                                    MemberNumber = reader.GetString(reader.GetOrdinal("MemberNumber")),
-                                    FirstName = reader.GetString(reader.GetOrdinal("FirstName")),
-                                    LastName = reader.GetString(reader.GetOrdinal("LastName")),
-                                    Email = reader.GetString(reader.GetOrdinal("Email")),
-                                    IsActive = reader.GetBoolean(reader.GetOrdinal("IsActive"))
-                                };
+                                profile = new UserAccountModel(
+                                    reader.GetString(reader.GetOrdinal("MemberNumber")),
+                                    reader.GetString(reader.GetOrdinal("FirstName")),
+                                    reader.GetString(reader.GetOrdinal("LastName")),
+                                    reader.GetString(reader.GetOrdinal("Email")),
+                                    reader.GetString(reader.GetOrdinal("PasswordHash")),
+                                    reader.GetInt32(reader.GetOrdinal("RoleID")),
+                                    reader.GetBoolean(reader.GetOrdinal("IsActive"))
+                                );
                             }
                         }
                     }
@@ -263,47 +261,6 @@ namespace Library_Management_System.Services
             {
                 Console.WriteLine($"An error occurred while getting the member profile: {ex.Message}");
                 return profile;
-            }
-        }
-
-        public async Task<BookLoanModel> GetCurrentLoanAsync(int BookID)
-        {
-            BookLoanModel loan = null;
-            try
-            {
-                using (SqlConnection con = new SqlConnection(_connectionString))
-                {
-                    using (SqlCommand cmd = con.CreateCommand())
-                    {
-                        cmd.CommandType = System.Data.CommandType.StoredProcedure;
-                        cmd.CommandText = "dbo.sp_GetCurrentBookLoan"; // Name of your stored procedure
-                        cmd.Parameters.AddWithValue("@BookID", BookID);
-                        await con.OpenAsync();
-                        using (var reader = await cmd.ExecuteReaderAsync())
-                        {
-                            while (await reader.ReadAsync())
-                            {
-                                loan = new BookLoanModel
-                                {
-                                    LoanID = reader.GetInt32(reader.GetOrdinal("LoanID")),
-                                    MemberNumber = reader.GetString(reader.GetOrdinal("MemberNumber")),
-                                    FirstName = reader.GetString(reader.GetOrdinal("FirstName")),
-                                    LastName = reader.GetString(reader.GetOrdinal("LastName")),
-                                    Email = reader.GetString(reader.GetOrdinal("Email")),
-                                    CheckoutDate = reader.IsDBNull(reader.GetOrdinal("CheckoutDate")) ? null : reader.GetDateTime(reader.GetOrdinal("CheckoutDate")),
-                                    DueDate = reader.IsDBNull(reader.GetOrdinal("DueDate")) ? null : reader.GetDateTime(reader.GetOrdinal("DueDate")),
-                                    CheckinDate = reader.IsDBNull(reader.GetOrdinal("CheckinDate")) ? null : reader.GetDateTime(reader.GetOrdinal("CheckinDate"))
-                                };
-                            }
-                        }
-                    }
-                }
-                return loan;
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"An error occurred while getting the current book loan: {ex.Message}");
-                return loan;
             }
         }
 
@@ -326,17 +283,16 @@ namespace Library_Management_System.Services
                         {
                             while (await reader.ReadAsync())
                             {
-                                loans.Add(new BookLoanModel
-                                {
-                                    LoanID = reader.GetInt32(reader.GetOrdinal("LoanID")),
-                                    MemberNumber = reader.GetString(reader.GetOrdinal("MemberNumber")),
-                                    FirstName = reader.GetString(reader.GetOrdinal("FirstName")),
-                                    LastName = reader.GetString(reader.GetOrdinal("LastName")),
-                                    Email = reader.GetString(reader.GetOrdinal("Email")),
-                                    CheckoutDate = reader.IsDBNull(reader.GetOrdinal("CheckoutDate")) ? null : reader.GetDateTime(reader.GetOrdinal("CheckoutDate")),
-                                    DueDate = reader.IsDBNull(reader.GetOrdinal("DueDate")) ? null : reader.GetDateTime(reader.GetOrdinal("DueDate")),
-                                    CheckinDate = reader.IsDBNull(reader.GetOrdinal("CheckinDate")) ? null : reader.GetDateTime(reader.GetOrdinal("CheckinDate"))
-                                });
+                                loans.Add(new BookLoanModel(
+                                    reader.GetInt32(reader.GetOrdinal("LoanID")),
+                                    reader.GetString(reader.GetOrdinal("MemberNumber")),
+                                    reader.GetString(reader.GetOrdinal("FirstName")),
+                                    reader.GetString(reader.GetOrdinal("LastName")),
+                                    reader.GetString(reader.GetOrdinal("Email")),
+                                    reader.IsDBNull(reader.GetOrdinal("CheckoutDate")) ? null : reader.GetDateTime(reader.GetOrdinal("CheckoutDate")),
+                                    reader.IsDBNull(reader.GetOrdinal("DueDate")) ? null : reader.GetDateTime(reader.GetOrdinal("DueDate")),
+                                    reader.IsDBNull(reader.GetOrdinal("CheckinDate")) ? null : reader.GetDateTime(reader.GetOrdinal("CheckinDate")))
+                                );
                             }
                         }
                     }
@@ -369,20 +325,19 @@ namespace Library_Management_System.Services
                         {
                             while (await reader.ReadAsync())
                             {
-                                loans.Add(new MemberLoanModel
-                                {
-                                    LoanID = reader.GetInt32(reader.GetOrdinal("LoanID")),
-                                    MemberNumber = reader.GetString(reader.GetOrdinal("MemberNumber")),
-                                    FirstName = reader.GetString(reader.GetOrdinal("FirstName")),
-                                    LastName = reader.GetString(reader.GetOrdinal("LastName")),
-                                    Email = reader.GetString(reader.GetOrdinal("Email")),                                    
-                                    BookID = reader.GetInt32(reader.GetOrdinal("BookID")),
-                                    Title = reader.IsDBNull(reader.GetOrdinal("Title")) ? string.Empty : reader.GetString(reader.GetOrdinal("Title")),
-                                    Author = reader.IsDBNull(reader.GetOrdinal("Author")) ? string.Empty : reader.GetString(reader.GetOrdinal("Author")),
-                                    CheckoutDate = reader.IsDBNull(reader.GetOrdinal("CheckoutDate")) ? null : reader.GetDateTime(reader.GetOrdinal("CheckoutDate")),
-                                    DueDate = reader.IsDBNull(reader.GetOrdinal("DueDate")) ? null : reader.GetDateTime(reader.GetOrdinal("DueDate")),
-                                    CheckinDate = reader.IsDBNull(reader.GetOrdinal("CheckinDate")) ? null : reader.GetDateTime(reader.GetOrdinal("CheckinDate"))
-                                });
+                                loans.Add(new MemberLoanModel(
+                                    reader.GetInt32(reader.GetOrdinal("LoanID")),
+                                    reader.GetInt32(reader.GetOrdinal("BookID")),
+                                    reader.GetString(reader.GetOrdinal("MemberNumber")),
+                                    reader.GetString(reader.GetOrdinal("FirstName")),
+                                    reader.GetString(reader.GetOrdinal("LastName")),
+                                    reader.GetString(reader.GetOrdinal("Email")),
+                                    reader.IsDBNull(reader.GetOrdinal("Title")) ? string.Empty : reader.GetString(reader.GetOrdinal("Title")),
+                                    reader.IsDBNull(reader.GetOrdinal("Author")) ? string.Empty : reader.GetString(reader.GetOrdinal("Author")),
+                                    reader.IsDBNull(reader.GetOrdinal("CheckoutDate")) ? null : reader.GetDateTime(reader.GetOrdinal("CheckoutDate")),
+                                    reader.IsDBNull(reader.GetOrdinal("DueDate")) ? null : reader.GetDateTime(reader.GetOrdinal("DueDate")),
+                                    reader.IsDBNull(reader.GetOrdinal("CheckinDate")) ? null : reader.GetDateTime(reader.GetOrdinal("CheckinDate"))
+                                ));
                             }
                         }
                     }
@@ -399,7 +354,7 @@ namespace Library_Management_System.Services
         //This method adds a new user to the database by executing the stored procedure "dbo.sp_AddNewUser". It takes the last name, first name, and email as parameters, executes the stored procedure, and returns a ManageResult object containing the success status and any error messages. If the operation is successful, it also retrieves the new member number from the database and includes it in the result.
         public async Task<ManageResult> AddNewUserAsync(string lastName, string firstName, string email)
         {
-           ManageResult result = new ManageResult();
+            ManageResult result = new ManageResult(false);
 
             try
             {
@@ -417,8 +372,8 @@ namespace Library_Management_System.Services
 
                         using (var reader = await cmd.ExecuteReaderAsync())
                         {
-                            while (await reader.ReadAsync()) 
-                            { 
+                            while (await reader.ReadAsync())
+                            {
                                 result.MemberNumber = reader.GetString(reader.GetOrdinal("NewMemberNumber"));
                             }
                         }
@@ -441,7 +396,7 @@ namespace Library_Management_System.Services
         //This method adds a new loan to the database by executing the stored procedure "dbo.sp_AddNewLoan". It takes the user last name, user first name, user email, book title, author last name, author first name, and genre as parameters, executes the stored procedure, and returns a ManageResult object containing the success status and any error messages. If an error occurs, it logs the error and returns a ManageResult object with the success status set to false and the error message included.
         public async Task<ManageResult> AddNewLoanAsync(string userLastName, string userFirstName, string userEmail, string bookTitle, string authorLastName, string authorFirstName, string genre)
         {
-            ManageResult result = new ManageResult();
+            ManageResult result = new ManageResult(false);
 
             try
             {
@@ -464,7 +419,7 @@ namespace Library_Management_System.Services
 
                         result.Success = true;
                     }
-                }                
+                }
             }
             catch (Exception ex)
             {
@@ -479,7 +434,7 @@ namespace Library_Management_System.Services
         //This method removes a user from database by executing the stored procedure "dbo.sp_RemoveUser". It takes the last name, first name, and email as parameters, executes the stored procedure, and returns a ManageResult object containing the success status and any error messages.
         public async Task<ManageResult> RemoveUserAsync(string lastName, string firstName, string email)
         {
-            ManageResult result = new ManageResult();
+            ManageResult result = new ManageResult(false);
 
             try
             {
@@ -514,7 +469,7 @@ namespace Library_Management_System.Services
         //This method checks in a book by executing the stored procedure "dbo.sp_CheckInBook". It takes the book ID as a parameter, executes the stored procedure, and returns a ManageResult object containing the success status and any error messages. If an error occurs, it logs the error and returns a ManageResult object with the success status set to false and the error message included.
         public async Task<ManageResult> CheckInBookAsync(int bookID, int loanID)
         {
-            ManageResult result = new ManageResult();
+            ManageResult result = new ManageResult(false);
 
             try
             {

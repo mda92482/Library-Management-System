@@ -8,7 +8,7 @@
 <!-- This is where we display library statistics. It is the opening page. -->
 
 <!-- If the library statistics have been queried successfully... -->
-@if (stats.isLoaded)
+@if (stats?.isLoaded == true)
 {
     <div class="card shadow mb-4">
         <div class="card-header text-white" style="background-color: #1a3a5c;">
@@ -132,9 +132,9 @@ else
 
 @code {
     // These variables are used to store the dashboard statistics, the last time the data was synced, and any error messages that may occur during data retrieval or refresh.
-    private DashboardStatsModel stats = new DashboardStatsModel();
+    private DashboardStatsModel? stats = null;
     private DateTime lastSyncTime;
-    private string errorMessage = null;
+    private string? errorMessage = null;
     private CancellationTokenSource _cts = new();
     private bool _isTimerStarted;
 
@@ -157,7 +157,7 @@ else
     {
         errorMessage = null; // Clear previous error messages
 
-        stats.isLoading = true; // Start the "Thinking" state
+        stats?.isLoading = true; // Start the "Thinking" state
         await InvokeAsync(()=>StateHasChanged()); // Force the UI to show the spinner
 
         // Simulate or perform the actual async SQL call
@@ -172,7 +172,7 @@ else
             errorMessage = $"Error refreshing data: {ex.Message}";
         }
 
-        stats.isLoading = false; // End the "Thinking" state
+        stats?.isLoading = false; // End the "Thinking" state
         await InvokeAsync(() => StateHasChanged());
 
         lastSyncTime = DateTime.Now; // Update the last sync time
