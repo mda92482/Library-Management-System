@@ -246,7 +246,7 @@ namespace Library_Management_System.Services
                                     reader.GetString(reader.GetOrdinal("FirstName")),
                                     reader.GetString(reader.GetOrdinal("LastName")),
                                     reader.GetString(reader.GetOrdinal("Email")),
-                                    reader.GetString(reader.GetOrdinal("PasswordHash")),
+                                    reader.IsDBNull(reader.GetOrdinal("PasswordHash")) ? null : reader.GetString(reader.GetOrdinal("PasswordHash")),
                                     reader.GetInt32(reader.GetOrdinal("RoleID")),
                                     reader.GetBoolean(reader.GetOrdinal("IsActive"))
                                 );
@@ -498,6 +498,91 @@ namespace Library_Management_System.Services
             catch (Exception ex)
             {
                 Console.WriteLine($"An error occurred while checking in the book: {ex.Message}");
+                result.ErrorMessage = ex.Message;
+                result.Success = false;
+            }
+
+            return result;
+        }
+
+        public async Task<UserAccountModel?> GetUserAccountByEmailAsync(string email)
+        {
+            UserAccountModel? userAccount = null;
+
+            try
+            {
+                using (SqlConnection con = new SqlConnection(_connectionString))
+                {
+                    using (SqlCommand cmd = con.CreateCommand())
+                    {
+                        cmd.CommandType = System.Data.CommandType.StoredProcedure;
+                        cmd.CommandText = "dbo.sp_GetUserAccountByEmail"; // Name of your stored procedure
+                        cmd.Parameters.AddWithValue("@Email", email);
+                        await con.OpenAsync();
+                        using (var reader = await cmd.ExecuteReaderAsync())
+                        {
+                            if (await reader.ReadAsync())
+                            {
+                                userAccount = new UserAccountModel(
+                                    reader.GetString(reader.GetOrdinal("MemberNumber")),
+                                    reader.GetString(reader.GetOrdinal("FirstName")),
+                                    reader.GetString(reader.GetOrdinal("LastName")),
+                                    reader.GetString(reader.GetOrdinal("Email")),
+                                    reader.IsDBNull(reader.GetOrdinal("PasswordHash")) ? null : reader.GetString(reader.GetOrdinal("PasswordHash")),
+                                    reader.GetInt32(reader.GetOrdinal("RoleID")),
+                                    reader.GetBoolean(reader.GetOrdinal("IsActive"))
+                                );
+                            }
+                        }
+                    }
+                }
+                return userAccount;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"An error occurred while getting the user account by email: {ex.Message}");
+                return null;
+            }
+        }
+
+        public async Task<ManageResult> RegisterUserAsync(string lastName, string firstName, string email, string passwordHash)
+        {
+            ManageResult result = new ManageResult(false);
+            try
+            {
+                using (SqlConnection con = new SqlConnection(_connectionString))
+                {
+                    using (SqlCommand cmd = con.CreateCommand())
+                    {
+                        cmd.CommandType = System.Data.CommandType.StoredProcedure;
+                        cmd.CommandText = "dbo.sp_RegisterUser"; // Name of your stored procedure
+
+                        var outputParameter = new SqlParameter()
+                        {
+                            ParameterName = "@NewMemberNumber",
+                            SqlDbType = System.Data.SqlDbType.NVarChar,
+                            Size = 20,
+                            Direction = ParameterDirection.Output
+                        };
+
+                        cmd.Parameters.Add(outputParameter);
+
+                        cmd.Parameters.AddWithValue("@FirstName", firstName);
+                        cmd.Parameters.AddWithValue("@LastName", lastName);
+                        cmd.Parameters.AddWithValue("@Email", email);
+                        cmd.Parameters.AddWithValue("@PasswordHash", passwordHash);
+
+                        await con.OpenAsync();
+                        await cmd.ExecuteNonQueryAsync();
+
+                        result.MemberNumber = cmd.Parameters["@NewMemberNumber"].Value as string;
+                        result.Success = true;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"We couldn’t create your account.");
                 result.ErrorMessage = ex.Message;
                 result.Success = false;
             }

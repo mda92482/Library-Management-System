@@ -1,0 +1,123 @@
+﻿@page "/login"
+
+@using Library_Management_System.Services
+@using Microsoft.AspNetCore.Identity
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+
+@inject LibraryService LibraryService
+@inject AuthService AuthenticationService
+@inject NavigationManager Navigation
+
+@if (loginModel is not null)
+{
+    <EditForm Model="loginModel" FormName="login" OnValidSubmit="HandleLogin">
+        <DataAnnotationsValidator />
+        <div class="card shadow mb-4">
+            <div class="card-header text-white" style="background-color: #1a3a5c;">
+                <h4 class="mb-0">Sign In</h4>
+            </div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <span class="input-group-text" id="emailLabel">Email: </span>
+                    <InputText @bind-Value="loginModel.Email" class="form-control" />
+                </div>
+
+                <div class="mb-2">
+                    <span class="input-group-text" id="passwordLabel">Password: </span>
+                    <InputText @bind-Value="loginModel.Password" type="password" class="form-control" />
+                </div>
+
+                <ValidationSummary />
+
+                <!-- We have two buttons on this page: one for signing in and one for creating a new account -->
+                <button class="btn btn-primary ms-2" type="submit">Sign In</button>
+                <a href="/register" class="btn btn-primary ms-2">Create Account</a>
+
+                <!-- We notify the user of an invalid login attempt -->
+                @if (errorMessageSignIn != null)
+                {
+                    <div class="alert alert-danger mt-2">
+                        @errorMessageSignIn
+                    </div>
+                }
+            </div>
+        </div>
+    </EditForm>
+}
+
+@code {
+    //User information.
+    private string? errorMessageSignIn;
+
+    [SupplyParameterFromForm]
+    private LoginModel? loginModel { get; set; }
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    protected override void OnInitialized() => loginModel ??= new();
+
+    private async Task HandleLogin()
+    {
+        try
+        {
+            if (loginModel == null)
+            {
+                return;
+            }
+
+            bool loginSuccessful = false;
+
+            UserAccountModel? user = await LibraryService.GetUserAccountByEmailAsync(loginModel.Email);
+
+            if (user != null && user.PasswordHash != null)
+            {
+                var passwordVerificationResult = AuthenticationService.VerifyPassword(user, user.PasswordHash, loginModel.Password);
+
+                if (passwordVerificationResult == PasswordVerificationResult.Success || passwordVerificationResult == PasswordVerificationResult.SuccessRehashNeeded)
+                {
+                    loginSuccessful = true;
+                }
+            }
+
+            if (loginSuccessful)
+            {
+                List<Claim> claims = new()
+                {
+                    new Claim(ClaimTypes.NameIdentifier, user!.MemberNumber),
+                    new Claim(ClaimTypes.Role, user.RoleID.ToString())
+                };
+
+                var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+                var principal = new ClaimsPrincipal(identity);
+
+                if (HttpContext != null)
+                {
+                    await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal);
+                    
+                    // Redirect to the home page or dashboard after successful login
+                    Navigation.NavigateTo("/");
+                }
+                else
+                {
+                    errorMessageSignIn = "Unable to sign in. Please try again.";
+                }
+            }
+            else
+            {
+                errorMessageSignIn = "Invalid email or password.";
+                loginModel.Password = string.Empty; // Clear the password field
+            }
+        }
+        catch (NavigationException) 
+        { 
+            throw; 
+        }
+        catch (Exception)
+        {
+            errorMessageSignIn = $"Something went wrong. Please try again";
+        }
+    }
+}

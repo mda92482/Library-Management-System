@@ -1,0 +1,118 @@
+﻿@page "/register"
+
+@using Library_Management_System.Services
+
+@inject LibraryService LibraryService
+@inject AuthService AuthenticationService
+@inject NavigationManager Navigation
+
+@if (registerModel is not null)
+{
+    <EditForm Model="registerModel" FormName="register" OnValidSubmit="HandleRegister">
+        <DataAnnotationsValidator />
+        <div class="card shadow mb-4">
+            <div class="card-header text-white" style="background-color: #1a3a5c;">
+                <h4 class="mb-0">Create Account</h4>
+            </div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <span class="input-group-text" id="firstNameLabel">First Name: </span>
+                    <InputText @bind-Value="registerModel.FirstName" class="form-control" />
+                </div>
+
+                <div class="mb-2">
+                    <span class="input-group-text" id="lastNameLabel">Last Name: </span>
+                    <InputText @bind-Value="registerModel.LastName" class="form-control" />
+                </div>
+
+                <div class="mb-2">
+                    <span class="input-group-text" id="emailLabel">Email: </span>
+                    <InputText @bind-Value="registerModel.Email" class="form-control" />
+                </div>
+
+                <div class="mb-2">
+                    <span class="input-group-text" id="passwordLabel">Password: </span>
+                    <InputText @bind-Value="registerModel.Password" type="password" class="form-control" />
+                </div>
+
+                <div class="mb-2">
+                    <span class="input-group-text" id="confirmPasswordLabel">Confirm Password: </span>
+                    <InputText @bind-Value="registerModel.ConfirmPassword" type="password" class="form-control" />
+                </div>
+
+                <ValidationSummary />
+
+                <!-- This is the button for registering a new account -->
+                <button class="btn btn-primary ms-2" type="submit">Register Account</button>
+
+                <!-- We notify the user of a failed account registration -->
+                @if (errorMessageRegister != null)
+                {
+                    <div class="alert alert-danger mt-2">
+                        @errorMessageRegister
+                    </div>
+                }
+            </div>
+        </div>
+    </EditForm>
+}
+
+@code {
+    //User information.
+    private string? errorMessageRegister;
+
+    [SupplyParameterFromForm]
+    private RegisterModel? registerModel { get; set; }
+
+    protected override void OnInitialized() => registerModel ??= new();
+
+    private async Task HandleRegister()
+    {
+        try
+        {
+            if (registerModel == null)
+            {
+                return;
+            }
+
+            bool registerSuccessful = false;
+
+            UserAccountModel? user = new UserAccountModel("", registerModel.FirstName, registerModel.LastName, registerModel.Email, null, 1, true);
+
+             string passwordHash = AuthenticationService.HashPassword(user, registerModel.Password);
+
+            if (passwordHash != null)
+            {
+
+                var result = await LibraryService.RegisterUserAsync(registerModel.LastName, registerModel.FirstName, registerModel.Email, passwordHash);
+                if(result.Success)
+                {
+                    registerSuccessful = true;
+                }
+            }
+
+            if (registerSuccessful)
+            {
+                Navigation.NavigateTo("/login");
+            }
+            else
+            {
+                errorMessageRegister = "We couldn’t create your account. If you already have one, try signing in.";
+                registerModel.Password = string.Empty;
+                registerModel.ConfirmPassword = string.Empty;
+            }
+        }
+        catch (NavigationException) 
+        { 
+            throw;
+        }
+        catch (Exception)
+        {
+            errorMessageRegister = $"Something went wrong. Please try again";
+            
+            registerModel.Password = string.Empty;
+            registerModel.ConfirmPassword = string.Empty;
+        }
+    }
+}
+

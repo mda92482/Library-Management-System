@@ -1,4 +1,6 @@
-﻿namespace Library_Management_System.Services
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace Library_Management_System.Services
 {
     public class DashboardStatsModel
     {
@@ -136,11 +138,11 @@
         public string FirstName { get; }
         public string LastName { get; }
         public string Email { get; }
-        public string PasswordHash { get; }
+        public string? PasswordHash { get; }
         public int RoleID { get; }
         public bool IsActive { get; set; }
 
-        public UserAccountModel(string memberNumber, string firstName, string lastName, string email, string passwordHash, int roleID, bool isActive)
+        public UserAccountModel(string memberNumber, string firstName, string lastName, string email, string? passwordHash, int roleID, bool isActive)
         {
             MemberNumber = memberNumber;
             FirstName = firstName;
@@ -181,5 +183,37 @@
             DueDate = dueDate;
             CheckinDate = checkinDate;
         }
+    }
+
+    public class LoginModel //This model is used to represent the login credentials of a user
+    {
+        [Required(ErrorMessage = "Please enter your email")]
+        public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Please enter your password")]
+        public string Password { get; set; } = string.Empty;
+    }
+
+    public class RegisterModel //This model is used for new member registration
+    {
+        [Required(ErrorMessage = "Please enter a first name")]
+        [StringLength(25, ErrorMessage = "Your first name cannot be more than 25 characters")]
+        public string FirstName { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Please enter a last name")]
+        [StringLength(25, ErrorMessage = "Your last name cannot be more than 25 characters")]
+        public string LastName { get; set; } = string.Empty;
+
+        [EmailAddress(ErrorMessage = "You must enter a valid email address.")]
+        [Required(ErrorMessage = "Please enter an email")]
+        [StringLength(100, ErrorMessage = "Your email cannot be more than 100 characters")] 
+        public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Please enter a password")]
+        [StringLength(100, MinimumLength = 8, ErrorMessage = "Your password must be between 8 and 100 characters.")]
+        public string Password { get; set; } = string.Empty;
+
+        [Compare(nameof(Password), ErrorMessage = "The password and confirmation password do not match.")]
+        public string ConfirmPassword { get; set; } = string.Empty;
     }
 }

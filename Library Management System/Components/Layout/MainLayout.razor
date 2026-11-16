@@ -6,10 +6,19 @@
     <main>
         <nav class="navbar navbar-expand px-4" style="background-color: #1a3a5c; border-bottom: 3px solid #f0a500;">
             <a class="navbar-brand text-white fw-bold" href="/">📚 Library Management System</a>
-            <div>
-                <NavLink class="btn btn-outline-light me-2" href="/search" Match="NavLinkMatch.Prefix">Search</NavLink>
-                <NavLink class="btn btn-outline-light" href="/manage" Match="NavLinkMatch.Prefix">Manage</NavLink>
-            </div>
+            <AuthorizeView>
+                <Authorized>
+                    <div>
+                        <NavLink class="btn btn-outline-light me-2" href="/search" Match="NavLinkMatch.Prefix">Search</NavLink>
+                        <NavLink class="btn btn-outline-light" href="/manage" Match="NavLinkMatch.Prefix">Manage</NavLink>        
+                            <form method="post" action="/logout"> 
+                                <AntiforgeryToken /> 
+                                <button type="submit" class="btn btn-outline-light">Logout</button>
+                            </form>
+                            <div class="Name text-white fw-bold">@context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value</div>
+                    </div>
+                </Authorized>
+            </AuthorizeView>
         </nav>
 
         <article class="content px-4 pt-3">
