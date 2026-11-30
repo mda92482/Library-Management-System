@@ -1,0 +1,24 @@
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2025-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SA_PASSWORD}
+    ports:
+      - "127.0.0.1:1433:1433"
+    volumes:
+      - library-data:/var/opt/mssql
+
+  app:
+    image: library-app
+    build: .
+    ports:
+      - "8080:8080"
+    depends_on: 
+      - db
+    environment:
+      ConnectionStrings__LibraryDb: "Server=db;Database=Library;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True"
+
+volumes:
+  library-data:
+    external: true
