@@ -4,6 +4,12 @@
 
 A mock library management system (duh!) with features ranging from book searching to user management.
 
+## Screenshots
+
+![Dashboard](dashboard.png)
+![Book Profile Page](book-profile.png)
+![Login Page](login.png)
+
 ## The tech stack used:
 
 - .NET 10.0
