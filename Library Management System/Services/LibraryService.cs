@@ -12,11 +12,53 @@ namespace Library_Management_System.Services
         private DateTime lastFetchTime = DateTime.Now;
         private bool statsPopulated = false;
         private readonly string _connectionString;
+        private const int MaxConnectAttempts = 6;
+        private const int RetryDelaySeconds = 10;
+        private static readonly int[] transientErrors = { 40197, 40501, 40613, 49918, 49919, 49920, 10928, 10929 };
 
         //The constructor for the class.
         public LibraryService(IConfiguration config)
         {
             _connectionString = config.GetConnectionString("LibraryDb")!;
+        }
+
+        //This opens a SQL connection to the database and returns it. It attempts to connect up to a maximum number of times, with a delay between each attempt. If it fails to connect after the maximum attempts, it throws an exception.
+        private async Task<SqlConnection> OpenSqlConnectionAsync()
+        {
+            for(int attempt = 1; attempt <= MaxConnectAttempts; attempt++)
+            {
+                var connection = new SqlConnection(_connectionString);
+
+                try
+                {
+                    
+                    await connection.OpenAsync();
+                    return connection;
+                }
+                catch (SqlException ex) when (IsTransient(ex.Number))
+                {
+                    connection.Dispose();
+                    Console.WriteLine($"Attempt {attempt} of {MaxConnectAttempts} failed to connect to the database: {ex.Message}");
+                    if (attempt == MaxConnectAttempts)
+                    {
+                        throw; // Rethrow the exception if max attempts reached
+                    }
+                    await Task.Delay(TimeSpan.FromSeconds(RetryDelaySeconds));
+                }                
+                catch 
+                { 
+                    connection.Dispose(); 
+                    throw; 
+                }
+
+            }
+            
+            throw new InvalidOperationException("Failed to connect to the database after multiple attempts."); // This line should never be reached due to the throw above, but is required to satisfy the compiler.
+        }
+
+        private static bool IsTransient(int errorNumber)
+        {
+            return transientErrors.Contains(errorNumber);
         }
 
         //This method fetches the dashboard stats from the database by executing the stored procedure "dbo.sp_LibraryExecutiveDashboard". It checks if the stats were fetched within the last minute and returns the cached stats if they were. Otherwise, it fetches new stats from the database, calculates the utilization rate, and returns the updated stats.
@@ -29,14 +71,12 @@ namespace Library_Management_System.Services
 
             try
             {
-                using (SqlConnection con = new SqlConnection(_connectionString))
+                using (SqlConnection con = await OpenSqlConnectionAsync())
                 {
                     using (SqlCommand cmd = con.CreateCommand())
                     {
                         cmd.CommandType = System.Data.CommandType.StoredProcedure;
                         cmd.CommandText = "dbo.sp_LibraryExecutiveDashboard";
-
-                        await con.OpenAsync();
 
                         using (var reader = await cmd.ExecuteReaderAsync())
                         {
@@ -92,7 +132,7 @@ namespace Library_Management_System.Services
 
             try
             {
-                using (SqlConnection con = new SqlConnection(_connectionString))
+                using (SqlConnection con = await OpenSqlConnectionAsync())
                 {
                     using (SqlCommand cmd = con.CreateCommand())
                     {
@@ -102,8 +142,6 @@ namespace Library_Management_System.Services
                         cmd.Parameters.AddWithValue("@FirstName", firstName);
                         cmd.Parameters.AddWithValue("@PageNumber", pageNumber); // Example of pagination parameter
                         cmd.Parameters.AddWithValue("@PageSize", pageSize); // Example of pagination parameter
-
-                        await con.OpenAsync();
 
                         using (var reader = await cmd.ExecuteReaderAsync())
                         {
@@ -140,7 +178,7 @@ namespace Library_Management_System.Services
 
             try
             {
-                using (SqlConnection con = new SqlConnection(_connectionString))
+                using (SqlConnection con = await OpenSqlConnectionAsync())
                 {
                     using (SqlCommand cmd = con.CreateCommand())
                     {
@@ -151,8 +189,6 @@ namespace Library_Management_System.Services
                         cmd.Parameters.AddWithValue("@GenreName", genre); // Add parameters as needed
                         cmd.Parameters.AddWithValue("@PageNumber", currentPage); // Example of pagination parameter
                         cmd.Parameters.AddWithValue("@PageSize", pageSize); // Example of pagination parameter
-
-                        await con.OpenAsync();
 
                         using (var reader = await cmd.ExecuteReaderAsync())
                         {
@@ -185,15 +221,13 @@ namespace Library_Management_System.Services
 
             try
             {
-                using (SqlConnection con = new SqlConnection(_connectionString))
+                using (SqlConnection con = await OpenSqlConnectionAsync())
                 {
                     using (SqlCommand cmd = con.CreateCommand())
                     {
                         cmd.CommandType = System.Data.CommandType.StoredProcedure;
                         cmd.CommandText = "dbo.sp_GetBookProfile"; // Name of your stored procedure
                         cmd.Parameters.AddWithValue("@BookID", BookID);
-
-                        await con.OpenAsync();
 
                         using (var reader = await cmd.ExecuteReaderAsync())
                         {
@@ -227,15 +261,13 @@ namespace Library_Management_System.Services
 
             try
             {
-                using (SqlConnection con = new SqlConnection(_connectionString))
+                using (SqlConnection con = await OpenSqlConnectionAsync())
                 {
                     using (SqlCommand cmd = con.CreateCommand())
                     {
                         cmd.CommandType = System.Data.CommandType.StoredProcedure;
                         cmd.CommandText = "dbo.sp_GetMemberProfile"; // Name of your stored procedure
                         cmd.Parameters.AddWithValue("@MemberNumber", MemberNumber);
-
-                        await con.OpenAsync();
 
                         using (var reader = await cmd.ExecuteReaderAsync())
                         {
@@ -270,14 +302,13 @@ namespace Library_Management_System.Services
 
             try
             {
-                using (SqlConnection con = new SqlConnection(_connectionString))
+                using (SqlConnection con = await OpenSqlConnectionAsync())
                 {
                     using (SqlCommand cmd = con.CreateCommand())
                     {
                         cmd.CommandType = System.Data.CommandType.StoredProcedure;
                         cmd.CommandText = "dbo.sp_GetBookLoanHistory"; // Name of your stored procedure
                         cmd.Parameters.AddWithValue("@BookID", BookID);
-                        await con.OpenAsync();
 
                         using (var reader = await cmd.ExecuteReaderAsync())
                         {
@@ -312,14 +343,13 @@ namespace Library_Management_System.Services
 
             try
             {
-                using (SqlConnection con = new SqlConnection(_connectionString))
+                using (SqlConnection con = await OpenSqlConnectionAsync())
                 {
                     using (SqlCommand cmd = con.CreateCommand())
                     {
                         cmd.CommandType = System.Data.CommandType.StoredProcedure;
                         cmd.CommandText = "dbo.sp_GetMemberLoanHistory"; // Name of your stored procedure
                         cmd.Parameters.AddWithValue("@MemberNumber", MemberNumber);
-                        await con.OpenAsync();
 
                         using (var reader = await cmd.ExecuteReaderAsync())
                         {
@@ -358,7 +388,7 @@ namespace Library_Management_System.Services
 
             try
             {
-                using (SqlConnection con = new SqlConnection(_connectionString))
+                using (SqlConnection con = await OpenSqlConnectionAsync())
                 {
                     using (SqlCommand cmd = con.CreateCommand())
                     {
@@ -367,8 +397,6 @@ namespace Library_Management_System.Services
                         cmd.Parameters.AddWithValue("@LastName", lastName);
                         cmd.Parameters.AddWithValue("@FirstName", firstName);
                         cmd.Parameters.AddWithValue("@Email", email); // Add parameters as needed
-
-                        await con.OpenAsync();
 
                         using (var reader = await cmd.ExecuteReaderAsync())
                         {
@@ -400,7 +428,7 @@ namespace Library_Management_System.Services
 
             try
             {
-                using (SqlConnection con = new SqlConnection(_connectionString))
+                using (SqlConnection con = await OpenSqlConnectionAsync())
                 {
                     using (SqlCommand cmd = con.CreateCommand())
                     {
@@ -414,7 +442,6 @@ namespace Library_Management_System.Services
                         cmd.Parameters.AddWithValue("@AuthorFirstName", authorFirstName);
                         cmd.Parameters.AddWithValue("@Genre", genre);
 
-                        await con.OpenAsync();
                         await cmd.ExecuteNonQueryAsync();
 
                         result.Success = true;
@@ -438,7 +465,7 @@ namespace Library_Management_System.Services
 
             try
             {
-                using (SqlConnection con = new SqlConnection(_connectionString))
+                using (SqlConnection con = await OpenSqlConnectionAsync())
                 {
                     using (SqlCommand cmd = con.CreateCommand())
                     {
@@ -448,7 +475,6 @@ namespace Library_Management_System.Services
                         cmd.Parameters.AddWithValue("@FirstName", firstName);
                         cmd.Parameters.AddWithValue("@Email", email); // Add parameters as needed
 
-                        await con.OpenAsync();
                         await cmd.ExecuteNonQueryAsync();
 
                         result.Success = true;
@@ -473,7 +499,7 @@ namespace Library_Management_System.Services
 
             try
             {
-                using (SqlConnection con = new SqlConnection(_connectionString))
+                using (SqlConnection con = await OpenSqlConnectionAsync())
                 {
                     using (SqlCommand cmd = con.CreateCommand())
                     {
@@ -482,7 +508,6 @@ namespace Library_Management_System.Services
                         cmd.Parameters.AddWithValue("@LoanID", loanID);
                         cmd.Parameters.AddWithValue("@BookID", bookID); // Add parameters as needed
 
-                        await con.OpenAsync();
                         await cmd.ExecuteNonQueryAsync();
 
                         result.Success = true;
@@ -511,14 +536,14 @@ namespace Library_Management_System.Services
 
             try
             {
-                using (SqlConnection con = new SqlConnection(_connectionString))
+                using (SqlConnection con = await OpenSqlConnectionAsync())
                 {
                     using (SqlCommand cmd = con.CreateCommand())
                     {
                         cmd.CommandType = System.Data.CommandType.StoredProcedure;
                         cmd.CommandText = "dbo.sp_GetUserAccountByEmail"; // Name of your stored procedure
                         cmd.Parameters.AddWithValue("@Email", email);
-                        await con.OpenAsync();
+
                         using (var reader = await cmd.ExecuteReaderAsync())
                         {
                             if (await reader.ReadAsync())
@@ -550,7 +575,7 @@ namespace Library_Management_System.Services
             ManageResult result = new ManageResult(false);
             try
             {
-                using (SqlConnection con = new SqlConnection(_connectionString))
+                using (SqlConnection con = await OpenSqlConnectionAsync())
                 {
                     using (SqlCommand cmd = con.CreateCommand())
                     {
@@ -572,7 +597,6 @@ namespace Library_Management_System.Services
                         cmd.Parameters.AddWithValue("@Email", email);
                         cmd.Parameters.AddWithValue("@PasswordHash", passwordHash);
 
-                        await con.OpenAsync();
                         await cmd.ExecuteNonQueryAsync();
 
                         result.MemberNumber = cmd.Parameters["@NewMemberNumber"].Value as string;
