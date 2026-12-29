@@ -7,6 +7,7 @@
     <RootNamespace>Library_Management_System</RootNamespace>
     <AssemblyName>$(AssemblyName.Replace(' ', '_'))</AssemblyName>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <UserSecretsId>d34e2987-96da-4527-8faa-d500c0b2074a</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
