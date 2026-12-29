@@ -49,7 +49,7 @@ Note: the database schema and data are not included yet, so the app won't work a
 
 ## Project Status:
 
-- Working on moving the project to an Azure cloud system. Will likely add more dummy data to the database, once this is done.
+- Deployed the project to Azure.
 
 ## Coming Soon:
 
